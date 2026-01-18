@@ -1,0 +1,618 @@
+/* ===============================
+   Freedom Wall Styling
+================================= */
+
+/* Freedom Wall Section */
+.freedom-wall {
+  background: linear-gradient(135deg, rgba(122, 0, 25, 0.05) 0%, rgba(243, 178, 51, 0.03) 100%);
+  padding: 3.5rem 0;
+  border-top: 2px solid var(--border);
+}
+
+.freedom-wall-title {
+  font-family: var(--nav-font);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  color: var(--maroon);
+  margin: 0 0 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.freedom-wall-subtitle {
+  text-align: center;
+  color: var(--muted);
+  font-size: 1.05rem;
+  margin: 0 auto 2.5rem;
+  max-width: 600px;
+  line-height: 1.6;
+}
+
+/* Freedom Wall Container */
+.freedom-wall-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .freedom-wall-container {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+}
+
+/* Form Wrapper */
+.freedom-wall-form-wrapper {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 2rem;
+  box-shadow: var(--shadow);
+}
+
+.freedom-wall-form-wrapper h3 {
+  margin-top: 0;
+  margin-bottom: 1.25rem;
+  color: var(--maroon);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* Form Groups */
+.form-group {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.form-group label {
+  font-weight: 600;
+  color: var(--ink);
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.95rem;
+}
+
+/* Textarea Styling */
+.freedom-wall-textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background: #fff;
+  resize: vertical;
+  transition: all 0.2s ease;
+}
+
+.freedom-wall-textarea:focus {
+  outline: none;
+  border-color: var(--maroon);
+  box-shadow: 0 0 0 3px rgba(122, 0, 25, 0.1);
+}
+
+.freedom-wall-textarea::placeholder {
+  color: var(--muted);
+}
+
+/* Character Counter */
+.char-counter {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+.char-counter.warning {
+  color: #ea8c55;
+}
+
+.char-counter.limit-reached {
+  color: #dc2626;
+}
+
+/* Checkbox Group */
+.checkbox-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.checkbox-group input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.25rem;
+  cursor: pointer;
+  accent-color: var(--maroon);
+  flex-shrink: 0;
+}
+
+.checkbox-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin: 0;
+}
+
+/* Link Button (for opening modal) */
+.link-button {
+  background: none;
+  border: none;
+  color: var(--maroon);
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  transition: color 0.2s ease;
+}
+
+.link-button:hover {
+  color: var(--maroon-900);
+  text-decoration-thickness: 2px;
+}
+
+.link-button:focus {
+  outline: 2px solid var(--maroon);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+/* Help Text */
+.help-text {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+/* Form Actions */
+.form-actions {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.freedom-wall-submit {
+  flex: 1;
+  padding: 0.75rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: 0.65rem;
+  transition: all 0.2s ease;
+}
+
+.freedom-wall-submit:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.freedom-wall-submit:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.freedom-wall-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Form Message */
+.form-message {
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  text-align: center;
+  font-size: 0.95rem;
+  display: none;
+  margin-top: 1rem;
+}
+
+.form-message.show {
+  display: block;
+}
+
+.form-message.success {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.form-message.error {
+  background: #fee2e2;
+  color: #7f1d1d;
+  border: 1px solid #fca5a5;
+}
+
+/* Posts Wrapper */
+.freedom-wall-posts-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.posts-heading {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--maroon);
+  margin: 0 0 1rem;
+}
+
+/* Posts Container */
+.freedom-wall-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: 600px;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.freedom-wall-posts::-webkit-scrollbar {
+  width: 8px;
+}
+
+.freedom-wall-posts::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+.freedom-wall-posts::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.freedom-wall-posts::-webkit-scrollbar-thumb:hover {
+  background: var(--maroon);
+}
+
+/* Individual Post Card */
+.freedom-wall-post {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--maroon);
+  border-radius: 0.65rem;
+  padding: 1.25rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.freedom-wall-post:hover {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+}
+
+.post-message {
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0 0 0.75rem;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.post-timestamp {
+  font-size: 0.8rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.post-timestamp::before {
+  content: "⏰";
+  font-size: 0.85rem;
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: var(--muted);
+  background: #f9fafb;
+  border-radius: 0.65rem;
+  border: 1px dashed var(--border);
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* ===============================
+   Guidelines Modal
+================================= */
+
+.guidelines-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.guidelines-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Modal Overlay */
+.modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* Modal Content */
+.modal-content {
+  position: relative;
+  z-index: 1001;
+  background: var(--card);
+  border-radius: 1rem;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  max-width: 600px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  animation: modalSlideIn 0.3s ease-out;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Modal Header */
+.modal-header {
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: var(--maroon);
+  font-size: 1.5rem;
+  font-family: var(--nav-font);
+  flex: 1;
+}
+
+/* Modal Close Button */
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 2rem;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  transition: all 0.2s ease;
+}
+
+.modal-close:hover {
+  background: #f3f4f6;
+  color: var(--ink);
+}
+
+.modal-close:focus {
+  outline: 2px solid var(--maroon);
+  outline-offset: 2px;
+}
+
+/* Modal Body */
+.modal-body {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.guidelines-section {
+  margin-bottom: 1.75rem;
+}
+
+.guidelines-section:last-child {
+  margin-bottom: 0;
+}
+
+.guidelines-section h3 {
+  color: var(--maroon);
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0 0 0.75rem;
+}
+
+.guidelines-section p {
+  color: var(--ink);
+  margin: 0 0 1rem;
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.guidelines-section ul {
+  margin: 0;
+  padding-left: 1.5rem;
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+.guidelines-section li {
+  margin-bottom: 0.75rem;
+}
+
+/* Modal Footer */
+.modal-footer {
+  padding: 1.5rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+
+.modal-footer .btn {
+  min-width: 150px;
+  justify-content: center;
+}
+
+/* ===============================
+   Responsive Design
+================================= */
+
+@media (max-width: 768px) {
+  .freedom-wall {
+    padding: 2.5rem 0;
+  }
+
+  .freedom-wall-title {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+  }
+
+  .freedom-wall-form-wrapper {
+    padding: 1.5rem;
+  }
+
+  .freedom-wall-posts-wrapper {
+    gap: 0.75rem;
+  }
+
+  .freedom-wall-posts {
+    max-height: 400px;
+  }
+
+  .freedom-wall-post {
+    padding: 1rem;
+  }
+
+  .post-message {
+    font-size: 0.95rem;
+  }
+
+  .modal-content {
+    width: 95%;
+    max-height: 90vh;
+  }
+
+  .modal-header {
+    padding: 1.25rem;
+  }
+
+  .modal-header h2 {
+    font-size: 1.25rem;
+  }
+
+  .modal-body {
+    padding: 1.25rem;
+  }
+
+  .modal-footer {
+    padding: 1.25rem;
+    flex-direction: column;
+  }
+
+  .modal-footer .btn {
+    width: 100%;
+  }
+
+  .freedom-wall-submit {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .freedom-wall-subtitle {
+    font-size: 0.95rem;
+  }
+
+  .freedom-wall-form-wrapper {
+    padding: 1rem;
+  }
+
+  .freedom-wall-textarea {
+    min-height: 100px;
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+
+  .freedom-wall-posts {
+    max-height: 300px;
+  }
+
+  .modal-header h2 {
+    font-size: 1.1rem;
+  }
+
+  .guidelines-section h3 {
+    font-size: 1rem;
+  }
+
+  .guidelines-section p,
+  .guidelines-section ul {
+    font-size: 0.9rem;
+  }
+
+  .checkbox-group {
+    gap: 0.5rem;
+  }
+
+  .checkbox-group input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+}
+
+/* Prevent body scroll when modal is open */
+body.modal-open {
+  overflow: hidden;
+}
+
+/* Form validation states */
+.freedom-wall-textarea.invalid {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.form-group.error .help-text {
+  color: #dc2626;
+  display: block;
+}

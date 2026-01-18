@@ -1,0 +1,6 @@
+RewriteEngine On
+
+# Redirect double "pages/pages" paths to the correct single instance
+RewriteCond %{REQUEST_URI} ^/pages/pages/(.*)$ [NC]
+RewriteRule ^pages/pages/(.*)$ /pages/$1 [L,R=301]
+
