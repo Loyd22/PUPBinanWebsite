@@ -48,6 +48,38 @@ if (empty($_SESSION['admin_id'])) {
     exit;
 }
 
+$currentScript = basename($_SERVER['PHP_SELF'] ?? '');
+$passwordChangeWhitelist = [
+    'change_password.php',
+    'logout.php',
+    'login.php',
+    'forgot_password.php',
+    'verify_code.php'
+];
+
+// Enforce password change if flagged
+if (!in_array($currentScript, $passwordChangeWhitelist, true)) {
+    $adminId = get_current_admin_id($conn);
+    if ($adminId !== null) {
+        $stmt = $conn->prepare('SELECT must_change_password FROM admins WHERE id = ? LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('i', $adminId);
+            $stmt->execute();
+            $stmt->bind_result($mustChange);
+            $stmt->fetch();
+            $stmt->close();
+
+            if ((int)$mustChange === 1) {
+                $_SESSION['must_change_password'] = 1;
+                add_flash('error', 'You must change your password before accessing the admin panel.');
+                header('Location: change_password.php');
+                exit;
+            }
+            $_SESSION['must_change_password'] = 0;
+        }
+    }
+}
+
 /**
  * Check if current admin has the specified role.
  */

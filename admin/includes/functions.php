@@ -149,6 +149,62 @@ function get_flash(string $type): ?string
 }
 
 /**
+ * Simple session-backed CSRF token helpers.
+ */
+function get_csrf_token(): string
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+
+    return $_SESSION['csrf_token'];
+}
+
+function validate_csrf_token(?string $token): bool
+{
+    return isset($_SESSION['csrf_token']) && is_string($token) && hash_equals($_SESSION['csrf_token'], (string)$token);
+}
+
+/**
+ * Generate a strong temporary password containing upper, lower, digit, and symbol.
+ */
+function generate_temp_password(int $length = 16): string
+{
+    $length = max($length, 12);
+
+    $sets = [
+        'upper' => 'ABCDEFGHJKLMNPQRSTUVWXYZ',
+        'lower' => 'abcdefghijkmnopqrstuvwxyz',
+        'digit' => '23456789',
+        'symbol' => '!@#$%^&*()-_=+[]{}',
+    ];
+
+    $passwordChars = [
+        $sets['upper'][random_int(0, strlen($sets['upper']) - 1)],
+        $sets['lower'][random_int(0, strlen($sets['lower']) - 1)],
+        $sets['digit'][random_int(0, strlen($sets['digit']) - 1)],
+        $sets['symbol'][random_int(0, strlen($sets['symbol']) - 1)],
+    ];
+
+    $allChars = implode('', $sets);
+    for ($i = count($passwordChars); $i < $length; $i++) {
+        $passwordChars[] = $allChars[random_int(0, strlen($allChars) - 1)];
+    }
+
+    // Shuffle to avoid predictable positions
+    for ($i = count($passwordChars) - 1; $i > 0; $i--) {
+        $j = random_int(0, $i);
+        [$passwordChars[$i], $passwordChars[$j]] = [$passwordChars[$j], $passwordChars[$i]];
+    }
+
+    return implode('', $passwordChars);
+}
+
+/**
  * Resolve the currently authenticated admin ID and ensure it exists in the database.
  */
 function get_current_admin_id(mysqli $conn): ?int

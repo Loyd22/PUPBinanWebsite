@@ -242,12 +242,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['news_action'])) {
 
     // Normalize/validate publish date
     $publishDate = ($publishDate !== '') ? $publishDate : null;
+    $tz = new DateTimeZone('Asia/Manila');
+    $validationError = false;
     if ($publishDate !== null) {
-        $d = DateTime::createFromFormat('Y-m-d', $publishDate);
+        $d = DateTime::createFromFormat('Y-m-d', $publishDate, $tz);
         if (!$d || $d->format('Y-m-d') !== $publishDate) {
             add_flash('error', 'Publish date must be YYYY-MM-DD.');
             header('Location: news.php' . ($id ? '?id='.$id : ''));
             exit;
+        }
+        $now = new DateTime('now', $tz);
+        if ($d > $now) {
+            add_flash('error', 'Future dates are not allowed. Please choose today or an earlier date.');
+            // Preserve entered values in the form
+            $editing = array_merge($targetRecord ?? [], [
+                'id' => $id,
+                'title' => $title,
+                'summary' => $summary,
+                'body' => $body,
+                'publish_date' => $publishDate,
+                'status' => $submittedStatus,
+                'image_path' => $targetRecord['image_path'] ?? null,
+            ]);
+            $validationError = true;
         }
     }
 
@@ -257,6 +274,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['news_action'])) {
         add_flash('error', $imageUpload['error']);
         header('Location: news.php' . ($id ? '?id='.$id : ''));
         exit;
+    }
+    // If validation failed, remove any newly saved image to avoid orphan files
+    if ($validationError && isset($imageUpload['path'])) {
+        delete_image_file($imageUpload['path']);
     }
 
     // For updates, fetch if not already loaded
@@ -270,102 +291,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['news_action'])) {
         }
     }
 
-    $existingStatus = $targetRecord['status'] ?? (($targetRecord && (int)($targetRecord['is_published'] ?? 0) === 1) ? 'approved' : 'pending');
-    $status = $submittedStatus;
-    if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
-        $status = 'pending';
-    }
-    if (!$isSuperAdmin) {
-        $status = 'pending';
-    }
-
-    $approvedBy = $targetRecord['approved_by'] ?? null;
-    $approvedAt = $targetRecord['approved_at'] ?? null;
-    $approvalTimestamp = date('Y-m-d H:i:s');
-    if (!$isSuperAdmin) {
-        $isPublished = 0;
+    if (!$validationError) {
+        $existingStatus = $targetRecord['status'] ?? (($targetRecord && (int)($targetRecord['is_published'] ?? 0) === 1) ? 'approved' : 'pending');
+        $isOwnSubmission = !$id || ($targetRecord && (int)($targetRecord['created_by'] ?? 0) === (int)$currentAdminId);
+        $status = $submittedStatus;
+        if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            $status = 'pending';
+        }
+        if ($isSuperAdmin) {
+            if ($isOwnSubmission) {
+                $status = 'approved';
+            }
+        } else {
+            $status = 'pending';
+        }
+    
+        $approvalTimestamp = date('Y-m-d H:i:s');
         $approvedBy = null;
         $approvedAt = null;
-    } else {
+    
         if ($status === 'approved') {
-            $isPublished = 1;
-            if ($existingStatus !== 'approved' || empty($approvedAt)) {
-                $approvedBy = $currentAdminId;
-                $approvedAt = $approvalTimestamp;
-            }
-        } elseif ($status === 'rejected') {
-            $isPublished = 0;
-            if ($existingStatus !== 'rejected' || empty($approvedAt)) {
-                $approvedBy = $currentAdminId;
-                $approvedAt = $approvalTimestamp;
-            }
-        } else {
-            $isPublished = 0;
-            $approvedBy = null;
-            $approvedAt = null;
+            $approvedBy = $currentAdminId;
+            $approvedAt = $approvalTimestamp;
+        } elseif ($status === 'rejected' && $isSuperAdmin) {
+            $approvedBy = $currentAdminId;
+            $approvedAt = $approvalTimestamp;
         }
+    
+        $isPublished = ($status === 'approved') ? 1 : 0;
     }
 
-    $actionVerb = $id ? 'updated' : 'created';
-    if ($status === 'approved') {
-        $statusMessage = "News item $actionVerb and published.";
-    } elseif ($status === 'rejected') {
-        $statusMessage = "News item $actionVerb and marked as rejected.";
-    } else {
-        $statusMessage = "News item $actionVerb and sent for Super Admin approval.";
-    }
-
-    $stmt = null;
-    try {
-        if ($id) {
-            // UPDATE
-            $existingImage = $targetRecord['image_path'] ?? null;
-            $oldImagePath = $existingImage; // Keep track of old image for cleanup
-            
-            if (isset($imageUpload['path'])) {
-                // New image uploaded - will replace existing
-                $existingImage = $imageUpload['path'];
-            } elseif ($removeImage) {
-                // User wants to remove image
-                $existingImage = null;
-            }
-
-            $sql = "UPDATE news
-                    SET title = ?, summary = ?, body = ?, publish_date = ?, is_published = ?, status = ?, approved_by = ?, approved_at = ?, image_path = ?, updated_at = NOW()
-                    WHERE id = ?";
-            $stmt = $conn->prepare($sql);
-            $stmt->bind_param(
-                'ssssisissi',
-                $title,
-                $summary,
-                $body,
-                $publishDate,
-                $isPublished,
-                $status,
-                $approvedBy,
-                $approvedAt,
-                $existingImage,
-                $id
-            );
-            $stmt->execute();
-
-            // Clean up old image file if it was replaced or removed
-            if (!empty($oldImagePath) && ($oldImagePath !== $existingImage)) {
-                delete_image_file($oldImagePath);
-            }
-
-            add_flash('success', $statusMessage);
+    if (!$validationError) {
+        $actionVerb = $id ? 'updated' : 'created';
+        if ($status === 'approved') {
+            $statusMessage = "News item $actionVerb and published.";
+        } elseif ($status === 'rejected') {
+            $statusMessage = "News item $actionVerb and marked as rejected.";
         } else {
-            // INSERT
-            $imagePath = $imageUpload['path'] ?? null;
+            $statusMessage = "News item $actionVerb and sent for Super Admin approval.";
+        }
 
-            if ($currentAdminId !== null) {
-                $sql = "INSERT INTO news (title, summary, body, publish_date, is_published, status, approved_by, approved_at, image_path, created_by)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-                $stmt = $conn->prepare($sql);
-                if (!$stmt) {
-                    throw new mysqli_sql_exception("Failed to prepare INSERT statement: " . $conn->error);
+        $stmt = null;
+        try {
+            if ($id) {
+                // UPDATE
+                $existingImage = $targetRecord['image_path'] ?? null;
+                $oldImagePath = $existingImage; // Keep track of old image for cleanup
+                
+                if (isset($imageUpload['path'])) {
+                    // New image uploaded - will replace existing
+                    $existingImage = $imageUpload['path'];
+                } elseif ($removeImage) {
+                    // User wants to remove image
+                    $existingImage = null;
                 }
+    
+                $sql = "UPDATE news
+                        SET title = ?, summary = ?, body = ?, publish_date = ?, is_published = ?, status = ?, approved_by = ?, approved_at = ?, image_path = ?, updated_at = NOW()
+                        WHERE id = ?";
+                $stmt = $conn->prepare($sql);
                 $stmt->bind_param(
                     'ssssisissi',
                     $title,
@@ -376,48 +360,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['news_action'])) {
                     $status,
                     $approvedBy,
                     $approvedAt,
-                    $imagePath,
-                    $currentAdminId
+                    $existingImage,
+                    $id
                 );
-            } else {
-                $sql = "INSERT INTO news (title, summary, body, publish_date, is_published, status, approved_by, approved_at, image_path)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-                $stmt = $conn->prepare($sql);
-                if (!$stmt) {
-                    throw new mysqli_sql_exception("Failed to prepare INSERT statement: " . $conn->error);
+                $stmt->execute();
+    
+                // Clean up old image file if it was replaced or removed
+                if (!empty($oldImagePath) && ($oldImagePath !== $existingImage)) {
+                    delete_image_file($oldImagePath);
                 }
-                $stmt->bind_param(
-                    'ssssisiss',
-                    $title,
-                    $summary,
-                    $body,
-                    $publishDate,
-                    $isPublished,
-                    $status,
-                    $approvedBy,
-                    $approvedAt,
-                    $imagePath
-                );
+    
+                add_flash('success', $statusMessage);
+            } else {
+                // INSERT
+                $imagePath = $imageUpload['path'] ?? null;
+    
+                if ($currentAdminId !== null) {
+                    $sql = "INSERT INTO news (title, summary, body, publish_date, is_published, status, approved_by, approved_at, image_path, created_by)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    $stmt = $conn->prepare($sql);
+                    if (!$stmt) {
+                        throw new mysqli_sql_exception("Failed to prepare INSERT statement: " . $conn->error);
+                    }
+                    $stmt->bind_param(
+                        'ssssisissi',
+                        $title,
+                        $summary,
+                        $body,
+                        $publishDate,
+                        $isPublished,
+                        $status,
+                        $approvedBy,
+                        $approvedAt,
+                        $imagePath,
+                        $currentAdminId
+                    );
+                } else {
+                    $sql = "INSERT INTO news (title, summary, body, publish_date, is_published, status, approved_by, approved_at, image_path)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    $stmt = $conn->prepare($sql);
+                    if (!$stmt) {
+                        throw new mysqli_sql_exception("Failed to prepare INSERT statement: " . $conn->error);
+                    }
+                    $stmt->bind_param(
+                        'ssssisiss',
+                        $title,
+                        $summary,
+                        $body,
+                        $publishDate,
+                        $isPublished,
+                        $status,
+                        $approvedBy,
+                        $approvedAt,
+                        $imagePath
+                    );
+                }
+                
+                if (!$stmt->execute()) {
+                    throw new mysqli_sql_exception("Failed to execute INSERT statement: " . $stmt->error);
+                }
+    
+                $newId = $conn->insert_id;
+                add_flash('success', $statusMessage);
             }
-            
-            if (!$stmt->execute()) {
-                throw new mysqli_sql_exception("Failed to execute INSERT statement: " . $stmt->error);
-            }
-
-            $newId = $conn->insert_id;
-            add_flash('success', $statusMessage);
+        } catch (mysqli_sql_exception $e) {
+            if ($stmt instanceof mysqli_stmt) $stmt->close();
+            error_log("Database error in news.php: " . $e->getMessage());
+            add_flash('error', 'Unable to save the news item. Error: ' . $e->getMessage());
+            header('Location: news.php' . ($id ? '?id='.$id : ''));
+            exit;
         }
-    } catch (mysqli_sql_exception $e) {
+    
         if ($stmt instanceof mysqli_stmt) $stmt->close();
-        error_log("Database error in news.php: " . $e->getMessage());
-        add_flash('error', 'Unable to save the news item. Error: ' . $e->getMessage());
-        header('Location: news.php' . ($id ? '?id='.$id : ''));
+        header('Location: news.php');
         exit;
     }
-
-    if ($stmt instanceof mysqli_stmt) $stmt->close();
-    header('Location: news.php');
-    exit;
 }
 
 // List items (safe ordering even if publish_date is NULL)
@@ -478,17 +495,22 @@ require_once __DIR__ . '/includes/header.php';
         <?php
         $formStatus = 'pending';
         if (is_array($editing)) {
-            $formStatus = $editing['status'] ?? ((isset($editing['is_published']) && $editing['is_published']) ? 'approved' : 'pending');
+        $formStatus = $editing['status'] ?? ((isset($editing['is_published']) && $editing['is_published']) ? 'approved' : 'pending');
         }
+        $isOwnSubmissionForm = !$editing || ((int)($editing['created_by'] ?? 0) === (int)$currentAdminId);
         ?>
         <label for="status">Status</label>
-        <?php if ($isSuperAdmin): ?>
+        <?php if ($isSuperAdmin && !$isOwnSubmissionForm): ?>
             <select id="status" name="status">
                 <option value="pending" <?php echo $formStatus === 'pending' ? 'selected' : ''; ?>>Pending (not published)</option>
                 <option value="approved" <?php echo $formStatus === 'approved' ? 'selected' : ''; ?>>Approved / Publish</option>
                 <option value="rejected" <?php echo $formStatus === 'rejected' ? 'selected' : ''; ?>>Rejected</option>
             </select>
             <small style="color: var(--muted);">Only the Super Admin can publish or reject news.</small>
+        <?php elseif ($isSuperAdmin && $isOwnSubmissionForm): ?>
+            <input type="hidden" name="status" value="approved">
+            <input type="text" value="Will be auto-published (Super Admin)" readonly style="background-color: #f5f5f5; cursor: not-allowed;">
+            <small style="color: var(--muted);">Your news post will be approved and published automatically.</small>
         <?php else: ?>
             <input type="hidden" name="status" value="pending">
             <input type="text" value="Pending approval (Super Admin only)" readonly style="background-color: #f5f5f5; cursor: not-allowed;">

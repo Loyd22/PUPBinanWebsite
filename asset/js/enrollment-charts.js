@@ -292,11 +292,25 @@ function createYearBreakdownChart(data, courseCol, yearCols, sortedIndices) {
         };
     });
     
+    // Remove "Overall Total" entry (case-insensitive, trimmed) from labels + dataset data
+    const keepIdx = [];
+    top10Courses.forEach((label, i) => {
+        if ((label || '').toString().trim().toLowerCase() !== 'overall total') {
+            keepIdx.push(i);
+        }
+    });
+    const filterByIdx = arr => keepIdx.map(i => arr[i]);
+    const filteredLabels = filterByIdx(top10Courses);
+    const filteredDatasets = datasets.map(ds => ({
+        ...ds,
+        data: filterByIdx(ds.data || [])
+    }));
+
     new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: top10Courses,
-            datasets: datasets
+            labels: filteredLabels,
+            datasets: filteredDatasets
         },
         options: {
             responsive: true,

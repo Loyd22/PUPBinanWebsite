@@ -92,6 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['announcement_action'
     $description = trim($_POST['description'] ?? '');
     $startDate = trim($_POST['start_date'] ?? '');
     $endDate = trim($_POST['end_date'] ?? '');
+    $endDateNormalized = ($endDate !== '') ? $endDate : null;
     $location = trim($_POST['location'] ?? '');
     $category = trim($_POST['category'] ?? 'Events');
     $submittedStatus = trim($_POST['status'] ?? 'pending');
@@ -111,15 +112,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['announcement_action'
     $createdBy = $currentAdminId;
 
     // Validate start date
-    $d = DateTime::createFromFormat('Y-m-d', $startDate);
+    $tz = new DateTimeZone('Asia/Manila');
+    $validationError = false;
+    $d = DateTime::createFromFormat('Y-m-d', $startDate, $tz);
     if (!$d || $d->format('Y-m-d') !== $startDate) {
         add_flash('error', 'Start date must be YYYY-MM-DD.');
         header('Location: announcements.php' . ($id ? '?id='.$id : ''));
         exit;
     }
+    $now = new DateTime('now', $tz);
+    if ($d > $now) {
+        add_flash('error', 'Future dates are not allowed. Please choose today or an earlier date.');
+        $editing = array_merge($targetRecord ?? [], [
+            'id' => $id,
+            'title' => $title,
+            'description' => $description,
+            'start_date' => $startDate,
+            'end_date' => $endDateNormalized,
+            'location' => $location,
+            'category' => $category,
+            'show_in_announcement' => $showInAnnouncement,
+            'show_on_homepage' => $showOnHomepage,
+            'status' => $submittedStatus,
+        ]);
+        $validationError = true;
+    }
 
     // Validate end date if provided
-    $endDateNormalized = null;
     if ($endDate !== '') {
         $dEnd = DateTime::createFromFormat('Y-m-d', $endDate);
         if (!$dEnd || $dEnd->format('Y-m-d') !== $endDate) {
@@ -145,108 +164,108 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['announcement_action'
         }
     }
 
-    $existingStatus = $targetRecord['status'] ?? 'pending';
-    $status = $submittedStatus;
-    if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
-        $status = 'pending';
-    }
-    if (!$isSuperAdmin) {
-        $status = 'pending';
-    }
-
-    $approvedBy = $targetRecord['approved_by'] ?? null;
-    $approvedAt = $targetRecord['approved_at'] ?? null;
-    $approvalTimestamp = date('Y-m-d H:i:s');
-    if (!$isSuperAdmin) {
-        $approvedBy = null;
-        $approvedAt = null;
-    } else {
-        if ($status === 'approved') {
-            if ($existingStatus !== 'approved' || empty($approvedAt)) {
-                $approvedBy = $currentAdminId;
-                $approvedAt = $approvalTimestamp;
-            }
-        } elseif ($status === 'rejected') {
-            if ($existingStatus !== 'rejected' || empty($approvedAt)) {
-                $approvedBy = $currentAdminId;
-                $approvedAt = $approvalTimestamp;
+    if (!$validationError) {
+        $existingStatus = $targetRecord['status'] ?? 'pending';
+        $isOwnSubmission = !$id || ($targetRecord && (int)($targetRecord['created_by'] ?? 0) === (int)$currentAdminId);
+        $status = $submittedStatus;
+        if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            $status = 'pending';
+        }
+        if ($isSuperAdmin) {
+            if ($isOwnSubmission) {
+                $status = 'approved';
             }
         } else {
-            $approvedBy = null;
-            $approvedAt = null;
+            $status = 'pending';
+        }
+    
+        $approvalTimestamp = date('Y-m-d H:i:s');
+        $approvedBy = null;
+        $approvedAt = null;
+    
+        if ($status === 'approved') {
+            $approvedBy = $currentAdminId;
+            $approvedAt = $approvalTimestamp;
+        } elseif ($status === 'rejected' && $isSuperAdmin) {
+            $approvedBy = $currentAdminId;
+            $approvedAt = $approvalTimestamp;
         }
     }
 
-    $actionVerb = $id ? 'updated' : 'created';
-    if ($status === 'approved') {
-        $statusMessage = "Announcement $actionVerb and published.";
-    } elseif ($status === 'rejected') {
-        $statusMessage = "Announcement $actionVerb and marked as rejected.";
-    } else {
-        $statusMessage = "Announcement $actionVerb and sent for Super Admin approval.";
+    if (!$validationError) {
+        $actionVerb = $id ? 'updated' : 'created';
+        if ($status === 'approved') {
+            $statusMessage = "Announcement $actionVerb and published.";
+        } elseif ($status === 'rejected') {
+            $statusMessage = "Announcement $actionVerb and marked as rejected.";
+        } else {
+            $statusMessage = "Announcement $actionVerb and sent for Super Admin approval.";
+        }
     }
 
     $stmt = null;
-    try {
-        if ($id) {
-            // UPDATE - preserve created_by, update author for backward compatibility
-            $sql = "UPDATE events 
-                    SET title = ?, description = ?, start_date = ?, end_date = ?, location = ?, 
-                        category = ?, author = ?, show_in_announcement = ?, show_on_homepage = ?, status = ?, approved_by = ?, approved_at = ?, created_at = created_at
-                    WHERE id = ?";
-            $stmt = $conn->prepare($sql);
-            $stmt->bind_param(
-                'sssssssiisisi',
-                $title,
-                $description,
-                $startDate,
-                $endDateNormalized,
-                $location,
-                $category,
-                $adminName,
-                $showInAnnouncement,
-                $showOnHomepage,
-                $status,
-                $approvedBy,
-                $approvedAt,
-                $id
-            );
-            $stmt->execute();
-            add_flash('success', $statusMessage);
-        } else {
-            // INSERT - set both created_by and author
-            $sql = "INSERT INTO events (title, description, start_date, end_date, location, category, author, created_by, show_in_announcement, show_on_homepage, status, approved_by, approved_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            $stmt = $conn->prepare($sql);
-            $stmt->bind_param(
-                'sssssssiiisis',
-                $title,
-                $description,
-                $startDate,
-                $endDateNormalized,
-                $location,
-                $category,
-                $adminName,
-                $createdBy,
-                $showInAnnouncement,
-                $showOnHomepage,
-                $status,
-                $approvedBy,
-                $approvedAt
-            );
-            $stmt->execute();
-            add_flash('success', $statusMessage);
+    if (!$validationError) {
+        try {
+            if ($id) {
+                // UPDATE - preserve created_by, update author for backward compatibility
+                $sql = "UPDATE events 
+                        SET title = ?, description = ?, start_date = ?, end_date = ?, location = ?, 
+                            category = ?, author = ?, show_in_announcement = ?, show_on_homepage = ?, status = ?, approved_by = ?, approved_at = ?, created_at = created_at
+                        WHERE id = ?";
+                $stmt = $conn->prepare($sql);
+                $stmt->bind_param(
+                    'sssssssiisisi',
+                    $title,
+                    $description,
+                    $startDate,
+                    $endDateNormalized,
+                    $location,
+                    $category,
+                    $adminName,
+                    $showInAnnouncement,
+                    $showOnHomepage,
+                    $status,
+                    $approvedBy,
+                    $approvedAt,
+                    $id
+                );
+                $stmt->execute();
+                add_flash('success', $statusMessage);
+            } else {
+                // INSERT - set both created_by and author
+                $sql = "INSERT INTO events (title, description, start_date, end_date, location, category, author, created_by, show_in_announcement, show_on_homepage, status, approved_by, approved_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                $stmt = $conn->prepare($sql);
+                $stmt->bind_param(
+                    'sssssssiiisis',
+                    $title,
+                    $description,
+                    $startDate,
+                    $endDateNormalized,
+                    $location,
+                    $category,
+                    $adminName,
+                    $createdBy,
+                    $showInAnnouncement,
+                    $showOnHomepage,
+                    $status,
+                    $approvedBy,
+                    $approvedAt
+                );
+                $stmt->execute();
+                add_flash('success', $statusMessage);
+            }
+        } catch (mysqli_sql_exception $e) {
+            if ($stmt instanceof mysqli_stmt) $stmt->close();
+            add_flash('error', 'Unable to save the announcement. Please review the form and try again.');
+            header('Location: announcements.php' . ($id ? '?id='.$id : ''));
+            exit;
         }
-    } catch (mysqli_sql_exception $e) {
+    
         if ($stmt instanceof mysqli_stmt) $stmt->close();
-        add_flash('error', 'Unable to save the announcement. Please review the form and try again.');
-        header('Location: announcements.php' . ($id ? '?id='.$id : ''));
+        header('Location: announcements.php');
         exit;
     }
-
-    if ($stmt instanceof mysqli_stmt) $stmt->close();
-    header('Location: announcements.php');
-    exit;
 }
 
 // List items
@@ -311,13 +330,20 @@ require_once __DIR__ . '/includes/header.php';
         }
         ?>
         <label for="status">Status</label>
-        <?php if ($isSuperAdmin): ?>
+        <?php
+            $isOwnSubmissionForm = !$editing || ((int)($editing['created_by'] ?? 0) === (int)$currentAdminId);
+        ?>
+        <?php if ($isSuperAdmin && !$isOwnSubmissionForm): ?>
             <select id="status" name="status">
                 <option value="pending" <?php echo $formStatus === 'pending' ? 'selected' : ''; ?>>Pending (not published)</option>
                 <option value="approved" <?php echo $formStatus === 'approved' ? 'selected' : ''; ?>>Approved / Publish</option>
                 <option value="rejected" <?php echo $formStatus === 'rejected' ? 'selected' : ''; ?>>Rejected</option>
             </select>
             <small style="color: var(--muted);">Only the Super Admin can publish or reject announcements.</small>
+        <?php elseif ($isSuperAdmin && $isOwnSubmissionForm): ?>
+            <input type="hidden" name="status" value="approved">
+            <input type="text" value="Will be auto-published (Super Admin)" readonly style="background-color: #f5f5f5; cursor: not-allowed;">
+            <small style="color: var(--muted);">Your announcement will be approved and published automatically.</small>
         <?php else: ?>
             <input type="hidden" name="status" value="pending">
             <input type="text" value="Pending approval (Super Admin only)" readonly style="background-color: #f5f5f5; cursor: not-allowed;">

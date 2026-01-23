@@ -205,6 +205,10 @@ $adminName = $_SESSION['admin_name'] ?? $_SESSION['admin_username'] ?? 'Administ
                     <i class="fa-solid fa-user"></i>
                     <span>View Profile</span>
                 </a>
+                <a href="change_password.php" class="user-menu-item">
+                    <i class="fa-solid fa-key"></i>
+                    <span>Change Password</span>
+                </a>
                 <a href="logout.php" class="user-menu-item user-menu-item--logout">
                     <i class="fa-solid fa-right-from-bracket"></i>
                     <span>Logout</span>

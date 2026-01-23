@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($username === '' || $password === '') {
         $error = 'Please provide both username and password.';
     } else {
-        $sql = "SELECT id, username, password_hash, full_name, role FROM admins WHERE username = ? LIMIT 1";
+        $sql = "SELECT id, username, password_hash, full_name, role, must_change_password FROM admins WHERE username = ? LIMIT 1";
         $stmt = $conn->prepare($sql);
 
         if ($stmt) {
@@ -48,12 +48,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['admin_username'] = $admin['username'];
                     $_SESSION['admin_name'] = $admin['full_name'];
                     $_SESSION['admin_role'] = $admin['role'] ?? 'content_admin';
+                    $_SESSION['must_change_password'] = (int)($admin['must_change_password'] ?? 0);
 
                     $update = $conn->prepare("UPDATE admins SET last_login = NOW(), password_hash = ? WHERE id = ?");
                     if ($update) {
                         $update->bind_param('si', $passwordHash, $admin['id']);
                         $update->execute();
                         $update->close();
+                    }
+
+                    if ((int)$admin['must_change_password'] === 1) {
+                        add_flash('error', 'Please set a new password to continue.');
+                        header('Location: change_password.php');
+                        exit;
                     }
 
                     header('Location: dashboard.php');
