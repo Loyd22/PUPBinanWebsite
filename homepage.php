@@ -14,6 +14,8 @@ if ($stmt) {
   $stmt->close();
 }
 
+// DEVELOPERS: CYRUZ DHIONNE I. HAPIN & JOHNLOYD VIRAY
+
 // Record homepage visit for analytics
 $today = date('Y-m-d');
 record_page_visit($conn, 'homepage.php', $ip, $today);
